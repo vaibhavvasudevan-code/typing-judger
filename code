@@ -1,0 +1,193 @@
+// Authors: Vaibhav Vasudevan, Aarush Garg (Team: Neon Apes)
+
+#include <algorithm>
+#include <chrono>
+#include <ctime>
+#include <iomanip>
+#include <iostream>
+#include <limits>
+#include <random>
+#include <string>
+#include <thread>
+#include <vector>
+
+using steady_clock_t = std::chrono::steady_clock;
+using time_point_t = steady_clock_t::time_point;
+
+static std::vector<std::string> default_prompts() {
+    return {
+        "The quick brown fox jumps over the lazy dog.",
+        "Programming in C++ combines power with responsibility.",
+        "Performance comes from measuring and iterating.",
+        "Always test edge cases and handle errors gracefully.",
+        "Good code is clear, correct, and maintainable."
+    };
+}
+
+// Utility: pick a random element index in [0, n)
+static size_t rng_index(size_t n) {
+    static std::mt19937_64 rng(static_cast<unsigned long long>(
+        std::chrono::high_resolution_clock::now().time_since_epoch().count()));
+    std::uniform_int_distribution<size_t> dist(0, n - 1);
+    return dist(rng);
+}
+
+// Compute per-character matches and errors
+struct Result {
+    double elapsed_seconds;
+    size_t matches;      // matching characters at same positions
+    size_t prompt_len;
+    size_t input_len;
+    size_t errors;       // positions mismatched + missing chars + extra chars
+    double accuracy;     // matches / prompt_len
+    double wpm_chars;    // using matches as correct chars basis
+    double wpm_words;    // words based on user input
+};
+
+static Result evaluate(const std::string& prompt, const std::string& input, double elapsed_seconds) {
+    Result r{};
+    r.elapsed_seconds = (elapsed_seconds < 0.01) ? 0.01 : elapsed_seconds; // safety clamp
+    r.prompt_len = prompt.size();
+    r.input_len = input.size();
+
+    size_t min_len = std::min(r.prompt_len, r.input_len);
+    r.matches = 0;
+    for (size_t i = 0; i < min_len; ++i) {
+        if (prompt[i] == input[i]) ++r.matches;
+    }
+    // mismatched positions within the overlapped region plus extra/missing chars
+    size_t mismatches = (min_len - r.matches);
+    size_t extra = (r.input_len > r.prompt_len) ? (r.input_len - r.prompt_len) : 0;
+    size_t missing = (r.prompt_len > r.input_len) ? (r.prompt_len - r.input_len) : 0;
+    r.errors = mismatches + extra + missing;
+
+    r.accuracy = (r.prompt_len == 0) ? 1.0 : static_cast<double>(r.matches) / static_cast<double>(r.prompt_len);
+    if (r.accuracy < 0.0) r.accuracy = 0.0;
+
+    // WPM (chars basis): WPM = (matches/5) / (elapsed_minutes)
+    // => matches * 12 / elapsed_seconds
+    r.wpm_chars = (r.elapsed_seconds > 0.0) ? (static_cast<double>(r.matches) * 12.0 / r.elapsed_seconds) : 0.0;
+
+    // WPM by words typed (count words in input)
+    size_t words = 0;
+    bool in_word = false;
+    for (char c : input) {
+        if (!std::isspace(static_cast<unsigned char>(c))) {
+            if (!in_word) { in_word = true; ++words; }
+        }
+        else {
+            in_word = false;
+        }
+    }
+    r.wpm_words = (r.elapsed_seconds > 0.0) ? (static_cast<double>(words) * 60.0 / r.elapsed_seconds) : 0.0;
+
+    return r;
+}
+
+// Show character-level mismatch markers:
+// Print the prompt on one line and a second line with '^' under mismatch positions.
+static void show_mismatches(const std::string& prompt, const std::string& input) {
+    std::cout << "\nPrompt: " << prompt << "\n";
+    std::cout << "Input : " << input << "\n";
+    std::cout << "       ";
+    size_t maxlen = std::max(prompt.size(), input.size());
+    for (size_t i = 0; i < maxlen; ++i) {
+        char p = (i < prompt.size()) ? prompt[i] : ' ';
+        char q = (i < input.size()) ? input[i] : ' ';
+        if (p == q) std::cout << ' ';
+        else std::cout << '^';
+    }
+    std::cout << "\n\nNote: '^' marks mismatched or missing/extra characters (position-wise).\n";
+}
+
+int main() {
+    // Authors banner
+    std::cout << "Typing Judger\n";
+    std::cout << "Prepared by: Vaibhav Vasudevan, Aarush Garg (Team: Neon Apes)\n\n";
+
+    // Prompt selection
+    auto prompts = default_prompts();
+    std::cout << "Choose prompt mode:\n";
+    std::cout << "  1) Random prompt\n";
+    std::cout << "  2) Choose from list\n";
+    std::cout << "Select option (1 or 2) [default 1]: ";
+    int mode = 1;
+    if (!(std::cin >> mode)) {
+        // if user enters non-number, clear and default
+        std::cin.clear();
+    }
+    if (mode != 2) mode = 1;
+    std::cin.ignore(std::numeric_limits<std::streamsize>::max(), '\n');
+
+    std::string prompt;
+    if (mode == 1) {
+        prompt = prompts[rng_index(prompts.size())];
+    }
+    else {
+        std::cout << "\nAvailable prompts:\n";
+        for (size_t i = 0; i < prompts.size(); ++i) {
+            std::cout << "  " << (i + 1) << ") " << prompts[i] << "\n";
+        }
+        std::cout << "Select prompt number [1-" << prompts.size() << "] (default 1): ";
+        size_t sel = 1;
+        if (!(std::cin >> sel)) {
+            std::cin.clear();
+            sel = 1;
+        }
+        if (sel < 1 || sel > prompts.size()) sel = 1;
+        prompt = prompts[sel - 1];
+        std::cin.ignore(std::numeric_limits<std::streamsize>::max(), '\n');
+    }
+
+    // Show prompt and instructions
+    std::cout << "\nPROMPT:\n  \"" << prompt << "\"\n\n";
+    std::cout << "Press ENTER to begin (a 3-second countdown will follow), then type the sentence exactly\n"
+        "and press ENTER when finished.\n\n";
+    std::cout << "Press ENTER to start...";
+    std::cin.ignore(std::numeric_limits<std::streamsize>::max(), '\n');
+
+    // Countdown 3..2..1
+    for (int s = 3; s >= 1; --s) {
+        std::cout << s << "...\r" << std::flush;
+        std::this_thread::sleep_for(std::chrono::milliseconds(800));
+    }
+    std::cout << "Go!       \n\n";
+    std::cout << "> " << std::flush;
+
+    // Time and read input line
+    auto t_start = steady_clock_t::now();
+    std::string input;
+    std::getline(std::cin, input);
+    auto t_end = steady_clock_t::now();
+    std::chrono::duration<double> elapsed = t_end - t_start;
+    double elapsed_seconds = elapsed.count();
+
+    // Evaluate
+    Result r = evaluate(prompt, input, elapsed_seconds);
+
+    // Output summary
+    std::cout << "\n----- Result Summary -----\n";
+    std::cout << "Elapsed time        : " << std::fixed << std::setprecision(2) << r.elapsed_seconds << " s\n";
+    std::cout << "Prompt length       : " << r.prompt_len << " chars\n";
+    std::cout << "Input length        : " << r.input_len << " chars\n";
+    std::cout << "Matching chars      : " << r.matches << '\n';
+    std::cout << "Errors (est.)       : " << r.errors << '\n';
+    std::cout << "Accuracy            : " << std::fixed << std::setprecision(1) << (r.accuracy * 100.0) << " %\n";
+    std::cout << "WPM (chars basis)   : " << std::fixed << std::setprecision(1) << r.wpm_chars << '\n';
+    std::cout << "WPM (words basis)   : " << std::fixed << std::setprecision(1) << r.wpm_words << '\n';
+
+    // Passive-aggressive judgement
+    std::string remark;
+    if (r.wpm_chars < 12.0) remark = "RAGE MODE: Your typing is extremely slow.";
+    else if (r.wpm_chars < 25.0 || r.accuracy < 0.85) remark = "SASS: Try to be more accurate and faster.";
+    else if (r.wpm_chars < 40.0) remark = "AVERAGE: Slightly slow, you can speed up.";
+    else remark = "GOOD: Solid speed and accuracy.";
+    std::cout << "\nJudgement: " << remark << "\n";
+
+    // Show per-character mismatches
+    show_mismatches(prompt, input);
+
+    std::cout << "\nPress ENTER to exit...";
+    std::cin.ignore(std::numeric_limits<std::streamsize>::max(), '\n');
+    return 0;
+}
