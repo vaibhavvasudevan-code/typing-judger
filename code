@@ -1,193 +1,560 @@
-// Authors: Vaibhav Vasudevan, Aarush Garg (Team: Neon Apes)
-
-#include <algorithm>
-#include <chrono>
-#include <ctime>
-#include <iomanip>
 #include <iostream>
-#include <limits>
-#include <random>
 #include <string>
-#include <thread>
+#include <chrono>
+#include <cstdlib>
+#include <ctime>
 #include <vector>
+#include <algorithm>
+#include <thread>
+#include <iomanip>
+#include <cmath>
 
-using steady_clock_t = std::chrono::steady_clock;
-using time_point_t = steady_clock_t::time_point;
+#ifdef _WIN32
+    #include <windows.h>
+    #define CLEAR_SCREEN "cls"
+#else
+    #define CLEAR_SCREEN "clear"
+#endif
 
-static std::vector<std::string> default_prompts() {
-    return {
-        "The quick brown fox jumps over the lazy dog.",
-        "Programming in C++ combines power with responsibility.",
-        "Performance comes from measuring and iterating.",
-        "Always test edge cases and handle errors gracefully.",
-        "Good code is clear, correct, and maintainable."
+using namespace std;
+using namespace chrono;
+
+// ANSI Color codes for cross-platform colors
+namespace Color {
+    const string RESET = "\033[0m";
+    const string BLACK = "\033[30m";
+    const string RED = "\033[31m";
+    const string GREEN = "\033[32m";
+    const string YELLOW = "\033[33m";
+    const string BLUE = "\033[34m";
+    const string MAGENTA = "\033[35m";
+    const string CYAN = "\033[36m";
+    const string WHITE = "\033[37m";
+    const string BOLD = "\033[1m";
+    const string DIM = "\033[2m";
+    const string UNDERLINE = "\033[4m";
+    const string BLINK = "\033[5m";
+    const string BG_RED = "\033[41m";
+    const string BG_GREEN = "\033[42m";
+    const string BG_BLUE = "\033[44m";
+    const string BG_CYAN = "\033[46m";
+}
+
+class TypingMaster {
+private:
+    string playerName;
+    int totalScore = 0;
+    int sessionsPlayed = 0;
+    double averageWPM = 0;
+    double bestWPM = 0;
+    vector<string> achievements;
+    
+    struct Challenge {
+        string text;
+        string category;
+        int difficulty;
+        int points;
     };
-}
+    
+    vector<Challenge> challenges = {
+        // Professional
+        {"The quick brown fox jumps over the lazy dog", "Pangram", 1, 100},
+        {"Pack my box with five dozen liquor jugs", "Pangram", 1, 100},
+        {"Sphinx of black quartz judge my vow", "Pangram", 2, 150},
+        
+        // Technical
+        {"sudo apt-get install productivity", "Tech", 2, 120},
+        {"console.log('Hello, World!')", "Programming", 1, 80},
+        {"git commit -m 'fixed typing speed'", "Programming", 2, 130},
+        
+        // Business
+        {"Synergy leverages paradigm shifts", "Corporate", 2, 140},
+        {"Please find the attached document", "Email", 1, 90},
+        {"Let's circle back on this offline", "Meeting", 2, 110},
+        
+        // Advanced
+        {"Pseudopseudohypoparathyroidism", "Medical", 3, 200},
+        {"The mitochondria is the powerhouse of the cell", "Science", 2, 160},
+        {"To be or not to be that is the question", "Literature", 1, 100}
+    };
 
-// Utility: pick a random element index in [0, n)
-static size_t rng_index(size_t n) {
-    static std::mt19937_64 rng(static_cast<unsigned long long>(
-        std::chrono::high_resolution_clock::now().time_since_epoch().count()));
-    std::uniform_int_distribution<size_t> dist(0, n - 1);
-    return dist(rng);
-}
-
-// Compute per-character matches and errors
-struct Result {
-    double elapsed_seconds;
-    size_t matches;      // matching characters at same positions
-    size_t prompt_len;
-    size_t input_len;
-    size_t errors;       // positions mismatched + missing chars + extra chars
-    double accuracy;     // matches / prompt_len
-    double wpm_chars;    // using matches as correct chars basis
-    double wpm_words;    // words based on user input
+public:
+    void clearScreen() {
+        system(CLEAR_SCREEN);
+    }
+    
+    void printCentered(string text, int width = 80) {
+        int padding = (width - text.length()) / 2;
+        for(int i = 0; i < padding; i++) cout << " ";
+        cout << text << endl;
+    }
+    
+    void displayLogo() {
+        cout << Color::CYAN << Color::BOLD;
+        cout << R"(
+    ╔══════════════════════════════════════════════════════════════════════╗
+    ║                                                                      ║
+    ║  ████████╗██╗   ██╗██████╗ ██╗███╗   ██╗ ██████╗                   ║
+    ║  ╚══██╔══╝╚██╗ ██╔╝██╔══██╗██║████╗  ██║██╔════╝                   ║
+    ║     ██║    ╚████╔╝ ██████╔╝██║██╔██╗ ██║██║  ███╗                  ║
+    ║     ██║     ╚██╔╝  ██╔═══╝ ██║██║╚██╗██║██║   ██║                  ║
+    ║     ██║      ██║   ██║     ██║██║ ╚████║╚██████╔╝                  ║
+    ║     ╚═╝      ╚═╝   ╚═╝     ╚═╝╚═╝  ╚═══╝ ╚═════╝                   ║
+    ║                                                                      ║
+    ║                    ███╗   ███╗ █████╗ ███████╗████████╗███████╗██████╗ ║
+    ║                    ████╗ ████║██╔══██╗██╔════╝╚══██╔══╝██╔════╝██╔══██╗║
+    ║                    ██╔████╔██║███████║███████╗   ██║   █████╗  ██████╔╝║
+    ║                    ██║╚██╔╝██║██╔══██║╚════██║   ██║   ██╔══╝  ██╔══██╗║
+    ║                    ██║ ╚═╝ ██║██║  ██║███████║   ██║   ███████╗██║  ██║║
+    ║                    ╚═╝     ╚═╝╚═╝  ╚═╝╚══════╝   ╚═╝   ╚══════╝╚═╝  ╚═╝║
+    ║                                                                      ║
+    ║                        Professional Typing Suite v2.0                ║
+    ╚══════════════════════════════════════════════════════════════════════╝
+        )" << Color::RESET << endl;
+    }
+    
+    void displayMainMenu() {
+        clearScreen();
+        displayLogo();
+        
+        cout << Color::BOLD << Color::WHITE;
+        cout << "\n    ┌─────────────────────────────────────────────────────────────┐\n";
+        cout << "    │                     MAIN MENU                              │\n";
+        cout << "    ├─────────────────────────────────────────────────────────────┤\n";
+        cout << Color::RESET;
+        
+        cout << Color::GREEN << "    │  [1] " << Color::WHITE << "⚡ Quick Test      " << Color::DIM << "Test your speed instantly      " << Color::RESET << "│\n";
+        cout << Color::YELLOW << "    │  [2] " << Color::WHITE << "🎯 Training Mode   " << Color::DIM << "Practice with categories       " << Color::RESET << "│\n";
+        cout << Color::CYAN << "    │  [3] " << Color::WHITE << "🏆 Challenge Mode  " << Color::DIM << "Push your limits               " << Color::RESET << "│\n";
+        cout << Color::MAGENTA << "    │  [4] " << Color::WHITE << "📊 Statistics      " << Color::DIM << "View your progress             " << Color::RESET << "│\n";
+        cout << Color::BLUE << "    │  [5] " << Color::WHITE << "🏅 Achievements    " << Color::DIM << "Check your trophies            " << Color::RESET << "│\n";
+        cout << Color::RED << "    │  [6] " << Color::WHITE << "🚪 Exit            " << Color::DIM << "Save and quit                  " << Color::RESET << "│\n";
+        
+        cout << Color::BOLD << Color::WHITE;
+        cout << "    └─────────────────────────────────────────────────────────────┘\n";
+        cout << Color::RESET;
+        
+        if (!playerName.empty()) {
+            cout << "\n    " << Color::CYAN << "╔════════════════════════════════════════╗" << Color::RESET << "\n";
+            cout << "    " << Color::CYAN << "║ Player: " << Color::BOLD << Color::WHITE << setw(30) << left << playerName << " " << Color::CYAN << "║" << Color::RESET << "\n";
+            cout << "    " << Color::CYAN << "║ Score:  " << Color::YELLOW << setw(30) << left << to_string(totalScore) + " pts" << " " << Color::CYAN << "║" << Color::RESET << "\n";
+            cout << "    " << Color::CYAN << "║ Best:   " << Color::GREEN << setw(30) << left << to_string((int)bestWPM) + " WPM" << " " << Color::CYAN << "║" << Color::RESET << "\n";
+            cout << "    " << Color::CYAN << "╚════════════════════════════════════════╝" << Color::RESET << "\n";
+        }
+    }
+    
+    void welcomeScreen() {
+        clearScreen();
+        displayLogo();
+        
+        cout << Color::BOLD << Color::CYAN;
+        cout << "\n    ╔══════════════════════════════════════════════════════════╗\n";
+        cout << "    ║                    WELCOME, CHALLENGER!                   ║\n";
+        cout << "    ╚══════════════════════════════════════════════════════════╝\n";
+        cout << Color::RESET;
+        
+        cout << "\n    " << Color::WHITE << "Enter your name: " << Color::YELLOW;
+        getline(cin, playerName);
+        
+        if (playerName.empty()) playerName = "Guest";
+        
+        cout << Color::RESET << "\n    " << Color::GREEN << "Welcome aboard, " << Color::BOLD << playerName << "!" << Color::RESET;
+        cout << "\n\n    " << Color::DIM << "Press Enter to continue..." << Color::RESET;
+        cin.get();
+    }
+    
+    void quickTest() {
+        clearScreen();
+        
+        cout << Color::CYAN << Color::BOLD;
+        cout << "\n    ╔══════════════════════════════════════════════════════════╗\n";
+        cout << "    ║                      QUICK TEST MODE                      ║\n";
+        cout << "    ╚══════════════════════════════════════════════════════════╝\n";
+        cout << Color::RESET;
+        
+        auto challenge = challenges[rand() % challenges.size()];
+        
+        cout << "\n    " << Color::YELLOW << "Category: " << Color::WHITE << challenge.category;
+        cout << "  " << Color::YELLOW << "Difficulty: " << Color::WHITE;
+        for(int i = 0; i < challenge.difficulty; i++) cout << "★";
+        for(int i = challenge.difficulty; i < 3; i++) cout << "☆";
+        cout << "\n\n";
+        
+        cout << Color::CYAN << "    ┌──────────────────────────────────────────────────────────┐\n";
+        cout << "    │ Type the following text:                                │\n";
+        cout << "    └──────────────────────────────────────────────────────────┘\n";
+        cout << Color::RESET;
+        
+        cout << "\n    " << Color::BOLD << Color::WHITE << challenge.text << Color::RESET << "\n\n";
+        
+        animatedCountdown();
+        
+        cout << "    " << Color::GREEN << "➤ " << Color::RESET;
+        auto start = high_resolution_clock::now();
+        string input;
+        getline(cin, input);
+        auto stop = high_resolution_clock::now();
+        
+        analyzePerformance(challenge, input, start, stop);
+    }
+    
+    void trainingMode() {
+        clearScreen();
+        
+        cout << Color::MAGENTA << Color::BOLD;
+        cout << "\n    ╔══════════════════════════════════════════════════════════╗\n";
+        cout << "    ║                     TRAINING MODE                         ║\n";
+        cout << "    ╚══════════════════════════════════════════════════════════╝\n";
+        cout << Color::RESET;
+        
+        cout << "\n    Select a category:\n\n";
+        cout << Color::CYAN << "    [1] " << Color::WHITE << "Pangrams      " << Color::DIM << "(Classic sentences)" << Color::RESET << "\n";
+        cout << Color::GREEN << "    [2] " << Color::WHITE << "Programming   " << Color::DIM << "(Code snippets)" << Color::RESET << "\n";
+        cout << Color::YELLOW << "    [3] " << Color::WHITE << "Business      " << Color::DIM << "(Professional phrases)" << Color::RESET << "\n";
+        cout << Color::MAGENTA << "    [4] " << Color::WHITE << "Advanced      " << Color::DIM << "(Complex words)" << Color::RESET << "\n";
+        
+        cout << "\n    Choice: ";
+        int choice;
+        cin >> choice;
+        cin.ignore();
+        
+        string category;
+        switch(choice) {
+            case 1: category = "Pangram"; break;
+            case 2: category = "Programming"; break;
+            case 3: category = "Corporate"; break;
+            case 4: category = "Medical"; break;
+            default: category = "Pangram";
+        }
+        
+        // Find challenges in selected category
+        vector<Challenge> filtered;
+        for(auto& c : challenges) {
+            if(c.category.find(category) != string::npos || 
+               (category == "Corporate" && (c.category == "Email" || c.category == "Meeting"))) {
+                filtered.push_back(c);
+            }
+        }
+        
+        if(!filtered.empty()) {
+            auto challenge = filtered[rand() % filtered.size()];
+            performChallenge(challenge);
+        }
+    }
+    
+    void performChallenge(Challenge& challenge) {
+        clearScreen();
+        
+        cout << Color::BOLD << Color::WHITE;
+        cout << "\n    ╭──────────────────────────────────────────────────────────╮\n";
+        cout << "    │                      GET READY!                         │\n";
+        cout << "    ╰──────────────────────────────────────────────────────────╯\n";
+        cout << Color::RESET;
+        
+        cout << "\n    " << Color::YELLOW << "📝 Text: " << Color::WHITE << challenge.text << "\n";
+        cout << "    " << Color::CYAN << "📁 Category: " << Color::WHITE << challenge.category << "\n";
+        cout << "    " << Color::MAGENTA << "⭐ Points: " << Color::WHITE << challenge.points << "\n\n";
+        
+        animatedCountdown();
+        
+        cout << "    " << Color::GREEN << "➤ " << Color::RESET;
+        auto start = high_resolution_clock::now();
+        string input;
+        getline(cin, input);
+        auto stop = high_resolution_clock::now();
+        
+        analyzePerformance(challenge, input, start, stop);
+    }
+    
+    void analyzePerformance(Challenge& challenge, string& input, 
+                           time_point<high_resolution_clock> start, 
+                           time_point<high_resolution_clock> stop) {
+        
+        double seconds = duration_cast<milliseconds>(stop - start).count() / 1000.0;
+        double wpm = (challenge.text.length() / 5.0 / seconds) * 60;
+        
+        // Calculate accuracy
+        int correct = 0;
+        int total = max(challenge.text.length(), input.length());
+        for(size_t i = 0; i < min(challenge.text.length(), input.length()); i++) {
+            if(challenge.text[i] == input[i]) correct++;
+        }
+        double accuracy = (correct * 100.0) / total;
+        
+        clearScreen();
+        displayResultsScreen(wpm, accuracy, seconds, challenge, input == challenge.text);
+        
+        // Update stats
+        sessionsPlayed++;
+        if(wpm > bestWPM) bestWPM = wpm;
+        averageWPM = ((averageWPM * (sessionsPlayed - 1)) + wpm) / sessionsPlayed;
+        
+        if(input == challenge.text) {
+            int points = challenge.points * (wpm / 40.0);
+            totalScore += points;
+            
+            // Check for achievements
+            checkAchievements(wpm, accuracy, sessionsPlayed);
+        }
+        
+        cout << "\n    " << Color::DIM << "Press Enter to continue..." << Color::RESET;
+        cin.get();
+    }
+    
+    void displayResultsScreen(double wpm, double accuracy, double time, Challenge& challenge, bool perfect) {
+        cout << Color::BOLD << Color::CYAN;
+        cout << "\n    ╔══════════════════════════════════════════════════════════╗\n";
+        cout << "    ║                      RESULTS                              ║\n";
+        cout << "    ╚══════════════════════════════════════════════════════════╝\n";
+        cout << Color::RESET;
+        
+        // Speed gauge
+        cout << "\n    " << Color::YELLOW << "SPEED:" << Color::RESET << "\n    ";
+        displaySpeedGauge(wpm);
+        
+        // Stats box
+        cout << "\n\n    ┌────────────────────────────────────────┐\n";
+        cout << "    │ " << Color::CYAN << "⚡ Speed:    " << Color::BOLD << Color::WHITE 
+             << setw(10) << (int)wpm << " WPM" << Color::RESET << "        │\n";
+        
+        cout << "    │ " << Color::GREEN << "🎯 Accuracy: " << Color::BOLD << Color::WHITE 
+             << setw(10) << fixed << setprecision(1) << accuracy << "%" << Color::RESET << "           │\n";
+        
+        cout << "    │ " << Color::MAGENTA << "⏱  Time:     " << Color::BOLD << Color::WHITE 
+             << setw(10) << fixed << setprecision(2) << time << "s" << Color::RESET << "           │\n";
+        cout << "    └────────────────────────────────────────┘\n";
+        
+        // Performance message
+        cout << "\n    " << getPerformanceMessage(wpm, accuracy, perfect) << "\n";
+        
+        if(perfect) {
+            int points = challenge.points * (wpm / 40.0);
+            cout << "\n    " << Color::GREEN << Color::BOLD << "+" << points << " POINTS!" << Color::RESET << "\n";
+        }
+    }
+    
+    void displaySpeedGauge(double wpm) {
+        int filled = min(20, (int)(wpm / 5));
+        cout << "[";
+        
+        for(int i = 0; i < 20; i++) {
+            if(i < filled) {
+                if(i < 5) cout << Color::RED << "█";
+                else if(i < 10) cout << Color::YELLOW << "█";
+                else if(i < 15) cout << Color::GREEN << "█";
+                else cout << Color::CYAN << "█";
+            } else {
+                cout << Color::DIM << "░";
+            }
+        }
+        cout << Color::RESET << "] " << (int)wpm << " WPM";
+    }
+    
+    string getPerformanceMessage(double wpm, double accuracy, bool perfect) {
+        string msg = "";
+        
+        if(!perfect) {
+            return Color::RED + Color::BOLD + "❌ INCORRECT! Practice makes perfect!" + Color::RESET;
+        }
+        
+        if(wpm >= 100 && accuracy >= 98) {
+            msg = Color::CYAN + Color::BOLD + "🔥 LEGENDARY! You're a typing god!" + Color::RESET;
+        } else if(wpm >= 80 && accuracy >= 95) {
+            msg = Color::GREEN + Color::BOLD + "⭐ EXCELLENT! Professional level typing!" + Color::RESET;
+        } else if(wpm >= 60 && accuracy >= 90) {
+            msg = Color::YELLOW + "👍 GREAT! Above average performance!" + Color::RESET;
+        } else if(wpm >= 40 && accuracy >= 85) {
+            msg = Color::WHITE + "✓ GOOD! Keep practicing!" + Color::RESET;
+        } else {
+            msg = Color::DIM + "💪 KEEP TRYING! You'll improve with practice!" + Color::RESET;
+        }
+        
+        return msg;
+    }
+    
+    void showStatistics() {
+        clearScreen();
+        
+        cout << Color::BLUE << Color::BOLD;
+        cout << "\n    ╔══════════════════════════════════════════════════════════╗\n";
+        cout << "    ║                     STATISTICS                            ║\n";
+        cout << "    ╚══════════════════════════════════════════════════════════╝\n";
+        cout << Color::RESET;
+        
+        cout << "\n";
+        cout << "    ┌──────────────────────────────────────────────────────┐\n";
+        cout << "    │                                                      │\n";
+        cout << "    │  " << Color::CYAN << "Player Name:" << Color::WHITE << setw(38) << right << playerName << "  │\n";
+        cout << "    │                                                      │\n";
+        cout << "    │  " << Color::YELLOW << "Total Score:" << Color::WHITE << setw(34) << right << totalScore << " pts  │\n";
+        cout << "    │  " << Color::GREEN << "Best Speed:" << Color::WHITE << setw(35) << right << (int)bestWPM << " WPM  │\n";
+        cout << "    │  " << Color::MAGENTA << "Average Speed:" << Color::WHITE << setw(32) << right << (int)averageWPM << " WPM  │\n";
+        cout << "    │  " << Color::BLUE << "Sessions Played:" << Color::WHITE << setw(34) << right << sessionsPlayed << "  │\n";
+        cout << "    │                                                      │\n";
+        
+        // Performance bar chart
+        cout << "    │  Performance Level:                                  │\n";
+        cout << "    │  ";
+        displayMiniGauge(averageWPM);
+        cout << "                      │\n";
+        cout << "    │                                                      │\n";
+        cout << "    └──────────────────────────────────────────────────────┐\n";
+        
+        cout << "\n    " << Color::DIM << "Press Enter to return..." << Color::RESET;
+        cin.get();
+    }
+    
+    void displayMiniGauge(double value) {
+        int level = min(20, (int)(value / 5));
+        for(int i = 0; i < 20; i++) {
+            if(i < level) {
+                if(value < 30) cout << Color::RED << "▰";
+                else if(value < 60) cout << Color::YELLOW << "▰";
+                else cout << Color::GREEN << "▰";
+            } else {
+                cout << Color::DIM << "▱";
+            }
+        }
+        cout << Color::RESET;
+    }
+    
+    void showAchievements() {
+        clearScreen();
+        
+        cout << Color::YELLOW << Color::BOLD;
+        cout << "\n    ╔══════════════════════════════════════════════════════════╗\n";
+        cout << "    ║                     ACHIEVEMENTS                          ║\n";
+        cout << "    ╚══════════════════════════════════════════════════════════╝\n";
+        cout << Color::RESET;
+        
+        cout << "\n";
+        if(achievements.empty()) {
+            cout << Color::DIM << "    No achievements yet. Keep typing to unlock them!\n" << Color::RESET;
+        } else {
+            for(const auto& achievement : achievements) {
+                cout << "    " << Color::YELLOW << "🏆 " << Color::WHITE << achievement << Color::RESET << "\n";
+            }
+        }
+        
+        cout << "\n    " << Color::DIM << "───────────────────────────────────────" << Color::RESET << "\n";
+        cout << "\n    " << Color::CYAN << "Locked Achievements:" << Color::RESET << "\n";
+        cout << Color::DIM;
+        cout << "    🔒 Speed Demon - Reach 100 WPM\n";
+        cout << "    🔒 Perfectionist - 100% accuracy 5 times\n";
+        cout << "    🔒 Marathon Runner - Complete 50 sessions\n";
+        cout << "    🔒 Rising Star - Reach 1000 points\n";
+        cout << Color::RESET;
+        
+        cout << "\n    " << Color::DIM << "Press Enter to return..." << Color::RESET;
+        cin.get();
+    }
+    
+    void checkAchievements(double wpm, double accuracy, int sessions) {
+        if(wpm >= 100 && find(achievements.begin(), achievements.end(), "Speed Demon") == achievements.end()) {
+            achievements.push_back("Speed Demon - Reached 100 WPM!");
+            showAchievementUnlock("Speed Demon");
+        }
+        
+        if(accuracy == 100 && find(achievements.begin(), achievements.end(), "Perfectionist") == achievements.end()) {
+            achievements.push_back("Perfectionist - Perfect accuracy!");
+            showAchievementUnlock("Perfectionist");
+        }
+        
+        if(totalScore >= 1000 && find(achievements.begin(), achievements.end(), "Rising Star") == achievements.end()) {
+            achievements.push_back("Rising Star - 1000 points reached!");
+            showAchievementUnlock("Rising Star");
+        }
+    }
+    
+    void showAchievementUnlock(string name) {
+        cout << "\n";
+        cout << Color::YELLOW << Color::BOLD;
+        cout << "    ╔══════════════════════════════════════════════════════╗\n";
+        cout << "    ║         🏆 ACHIEVEMENT UNLOCKED! 🏆                  ║\n";
+        cout << "    ║            " << setw(30) << name << "                ║\n";
+        cout << "    ╚══════════════════════════════════════════════════════╝\n";
+        cout << Color::RESET;
+        this_thread::sleep_for(chrono::seconds(2));
+    }
+    
+    void animatedCountdown() {
+        cout << "\n    " << Color::YELLOW << "Get ready..." << Color::RESET << "\n    ";
+        
+        for(int i = 3; i > 0; i--) {
+            cout << Color::BOLD << Color::RED << i << Color::RESET << "... ";
+            cout.flush();
+            this_thread::sleep_for(chrono::milliseconds(800));
+        }
+        cout << Color::GREEN << Color::BOLD << "GO!" << Color::RESET << "\n\n";
+    }
+    
+    void exitScreen() {
+        clearScreen();
+        
+        cout << Color::CYAN << Color::BOLD;
+        cout << "\n    ╔══════════════════════════════════════════════════════════╗\n";
+        cout << "    ║                    SESSION COMPLETE                       ║\n";
+        cout << "    ╚══════════════════════════════════════════════════════════╝\n";
+        cout << Color::RESET;
+        
+        cout << "\n    Final Statistics:\n";
+        cout << "    " << Color::YELLOW << "► Total Score: " << Color::WHITE << totalScore << " points" << Color::RESET << "\n";
+        cout << "    " << Color::GREEN << "► Best Speed: " << Color::WHITE << (int)bestWPM << " WPM" << Color::RESET << "\n";
+        cout << "    " << Color::CYAN << "► Achievements: " << Color::WHITE << achievements.size() << " unlocked" << Color::RESET << "\n";
+        
+        cout << "\n    " << Color::BOLD << Color::GREEN << "Thanks for playing, " << playerName << "!" << Color::RESET << "\n";
+        cout << "    " << Color::DIM << "Come back soon to improve your skills!" << Color::RESET << "\n\n";
+    }
+    
+    void run() {
+        srand(time(0));
+        
+        // Enable ANSI colors on Windows
+        #ifdef _WIN32
+            HANDLE hOut = GetStdHandle(STD_OUTPUT_HANDLE);
+            DWORD dwMode = 0;
+            GetConsoleMode(hOut, &dwMode);
+            dwMode |= 0x0004; // ENABLE_VIRTUAL_TERMINAL_PROCESSING
+            SetConsoleMode(hOut, dwMode);
+        #endif
+        
+        welcomeScreen();
+        
+        bool running = true;
+        while(running) {
+            displayMainMenu();
+            
+            cout << "\n    " << Color::WHITE << "Select option: " << Color::CYAN;
+            int choice;
+            cin >> choice;
+            cin.ignore();
+            cout << Color::RESET;
+            
+            switch(choice) {
+                case 1: quickTest(); break;
+                case 2: trainingMode(); break;
+                case 3: 
+                    // Challenge mode - rapid fire
+                    for(int i = 0; i < 3; i++) {
+                        quickTest();
+                    }
+                    break;
+                case 4: showStatistics(); break;
+                case 5: showAchievements(); break;
+                case 6: 
+                    running = false;
+                    exitScreen();
+                    break;
+                default:
+                    cout << Color::RED << "\n    Invalid option!" << Color::RESET;
+                    this_thread::sleep_for(chrono::seconds(1));
+            }
+        }
+    }
 };
 
-static Result evaluate(const std::string& prompt, const std::string& input, double elapsed_seconds) {
-    Result r{};
-    r.elapsed_seconds = (elapsed_seconds < 0.01) ? 0.01 : elapsed_seconds; // safety clamp
-    r.prompt_len = prompt.size();
-    r.input_len = input.size();
-
-    size_t min_len = std::min(r.prompt_len, r.input_len);
-    r.matches = 0;
-    for (size_t i = 0; i < min_len; ++i) {
-        if (prompt[i] == input[i]) ++r.matches;
-    }
-    // mismatched positions within the overlapped region plus extra/missing chars
-    size_t mismatches = (min_len - r.matches);
-    size_t extra = (r.input_len > r.prompt_len) ? (r.input_len - r.prompt_len) : 0;
-    size_t missing = (r.prompt_len > r.input_len) ? (r.prompt_len - r.input_len) : 0;
-    r.errors = mismatches + extra + missing;
-
-    r.accuracy = (r.prompt_len == 0) ? 1.0 : static_cast<double>(r.matches) / static_cast<double>(r.prompt_len);
-    if (r.accuracy < 0.0) r.accuracy = 0.0;
-
-    // WPM (chars basis): WPM = (matches/5) / (elapsed_minutes)
-    // => matches * 12 / elapsed_seconds
-    r.wpm_chars = (r.elapsed_seconds > 0.0) ? (static_cast<double>(r.matches) * 12.0 / r.elapsed_seconds) : 0.0;
-
-    // WPM by words typed (count words in input)
-    size_t words = 0;
-    bool in_word = false;
-    for (char c : input) {
-        if (!std::isspace(static_cast<unsigned char>(c))) {
-            if (!in_word) { in_word = true; ++words; }
-        }
-        else {
-            in_word = false;
-        }
-    }
-    r.wpm_words = (r.elapsed_seconds > 0.0) ? (static_cast<double>(words) * 60.0 / r.elapsed_seconds) : 0.0;
-
-    return r;
-}
-
-// Show character-level mismatch markers:
-// Print the prompt on one line and a second line with '^' under mismatch positions.
-static void show_mismatches(const std::string& prompt, const std::string& input) {
-    std::cout << "\nPrompt: " << prompt << "\n";
-    std::cout << "Input : " << input << "\n";
-    std::cout << "       ";
-    size_t maxlen = std::max(prompt.size(), input.size());
-    for (size_t i = 0; i < maxlen; ++i) {
-        char p = (i < prompt.size()) ? prompt[i] : ' ';
-        char q = (i < input.size()) ? input[i] : ' ';
-        if (p == q) std::cout << ' ';
-        else std::cout << '^';
-    }
-    std::cout << "\n\nNote: '^' marks mismatched or missing/extra characters (position-wise).\n";
-}
-
 int main() {
-    // Authors banner
-    std::cout << "Typing Judger\n";
-    std::cout << "Prepared by: Vaibhav Vasudevan, Aarush Garg (Team: Neon Apes)\n\n";
-
-    // Prompt selection
-    auto prompts = default_prompts();
-    std::cout << "Choose prompt mode:\n";
-    std::cout << "  1) Random prompt\n";
-    std::cout << "  2) Choose from list\n";
-    std::cout << "Select option (1 or 2) [default 1]: ";
-    int mode = 1;
-    if (!(std::cin >> mode)) {
-        // if user enters non-number, clear and default
-        std::cin.clear();
-    }
-    if (mode != 2) mode = 1;
-    std::cin.ignore(std::numeric_limits<std::streamsize>::max(), '\n');
-
-    std::string prompt;
-    if (mode == 1) {
-        prompt = prompts[rng_index(prompts.size())];
-    }
-    else {
-        std::cout << "\nAvailable prompts:\n";
-        for (size_t i = 0; i < prompts.size(); ++i) {
-            std::cout << "  " << (i + 1) << ") " << prompts[i] << "\n";
-        }
-        std::cout << "Select prompt number [1-" << prompts.size() << "] (default 1): ";
-        size_t sel = 1;
-        if (!(std::cin >> sel)) {
-            std::cin.clear();
-            sel = 1;
-        }
-        if (sel < 1 || sel > prompts.size()) sel = 1;
-        prompt = prompts[sel - 1];
-        std::cin.ignore(std::numeric_limits<std::streamsize>::max(), '\n');
-    }
-
-    // Show prompt and instructions
-    std::cout << "\nPROMPT:\n  \"" << prompt << "\"\n\n";
-    std::cout << "Press ENTER to begin (a 3-second countdown will follow), then type the sentence exactly\n"
-        "and press ENTER when finished.\n\n";
-    std::cout << "Press ENTER to start...";
-    std::cin.ignore(std::numeric_limits<std::streamsize>::max(), '\n');
-
-    // Countdown 3..2..1
-    for (int s = 3; s >= 1; --s) {
-        std::cout << s << "...\r" << std::flush;
-        std::this_thread::sleep_for(std::chrono::milliseconds(800));
-    }
-    std::cout << "Go!       \n\n";
-    std::cout << "> " << std::flush;
-
-    // Time and read input line
-    auto t_start = steady_clock_t::now();
-    std::string input;
-    std::getline(std::cin, input);
-    auto t_end = steady_clock_t::now();
-    std::chrono::duration<double> elapsed = t_end - t_start;
-    double elapsed_seconds = elapsed.count();
-
-    // Evaluate
-    Result r = evaluate(prompt, input, elapsed_seconds);
-
-    // Output summary
-    std::cout << "\n----- Result Summary -----\n";
-    std::cout << "Elapsed time        : " << std::fixed << std::setprecision(2) << r.elapsed_seconds << " s\n";
-    std::cout << "Prompt length       : " << r.prompt_len << " chars\n";
-    std::cout << "Input length        : " << r.input_len << " chars\n";
-    std::cout << "Matching chars      : " << r.matches << '\n';
-    std::cout << "Errors (est.)       : " << r.errors << '\n';
-    std::cout << "Accuracy            : " << std::fixed << std::setprecision(1) << (r.accuracy * 100.0) << " %\n";
-    std::cout << "WPM (chars basis)   : " << std::fixed << std::setprecision(1) << r.wpm_chars << '\n';
-    std::cout << "WPM (words basis)   : " << std::fixed << std::setprecision(1) << r.wpm_words << '\n';
-
-    // Passive-aggressive judgement
-    std::string remark;
-    if (r.wpm_chars < 12.0) remark = "RAGE MODE: Your typing is extremely slow.";
-    else if (r.wpm_chars < 25.0 || r.accuracy < 0.85) remark = "SASS: Try to be more accurate and faster.";
-    else if (r.wpm_chars < 40.0) remark = "AVERAGE: Slightly slow, you can speed up.";
-    else remark = "GOOD: Solid speed and accuracy.";
-    std::cout << "\nJudgement: " << remark << "\n";
-
-    // Show per-character mismatches
-    show_mismatches(prompt, input);
-
-    std::cout << "\nPress ENTER to exit...";
-    std::cin.ignore(std::numeric_limits<std::streamsize>::max(), '\n');
+    TypingMaster app;
+    app.run();
     return 0;
 }
