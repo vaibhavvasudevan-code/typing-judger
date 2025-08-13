@@ -1,560 +1,126 @@
 #include <iostream>
 #include <string>
-#include <chrono>
 #include <cstdlib>
 #include <ctime>
-#include <vector>
-#include <algorithm>
-#include <thread>
-#include <iomanip>
-#include <cmath>
-
-#ifdef _WIN32
-    #include <windows.h>
-    #define CLEAR_SCREEN "cls"
-#else
-    #define CLEAR_SCREEN "clear"
-#endif
 
 using namespace std;
-using namespace chrono;
-
-// ANSI Color codes for cross-platform colors
-namespace Color {
-    const string RESET = "\033[0m";
-    const string BLACK = "\033[30m";
-    const string RED = "\033[31m";
-    const string GREEN = "\033[32m";
-    const string YELLOW = "\033[33m";
-    const string BLUE = "\033[34m";
-    const string MAGENTA = "\033[35m";
-    const string CYAN = "\033[36m";
-    const string WHITE = "\033[37m";
-    const string BOLD = "\033[1m";
-    const string DIM = "\033[2m";
-    const string UNDERLINE = "\033[4m";
-    const string BLINK = "\033[5m";
-    const string BG_RED = "\033[41m";
-    const string BG_GREEN = "\033[42m";
-    const string BG_BLUE = "\033[44m";
-    const string BG_CYAN = "\033[46m";
-}
-
-class TypingMaster {
-private:
-    string playerName;
-    int totalScore = 0;
-    int sessionsPlayed = 0;
-    double averageWPM = 0;
-    double bestWPM = 0;
-    vector<string> achievements;
-    
-    struct Challenge {
-        string text;
-        string category;
-        int difficulty;
-        int points;
-    };
-    
-    vector<Challenge> challenges = {
-        // Professional
-        {"The quick brown fox jumps over the lazy dog", "Pangram", 1, 100},
-        {"Pack my box with five dozen liquor jugs", "Pangram", 1, 100},
-        {"Sphinx of black quartz judge my vow", "Pangram", 2, 150},
-        
-        // Technical
-        {"sudo apt-get install productivity", "Tech", 2, 120},
-        {"console.log('Hello, World!')", "Programming", 1, 80},
-        {"git commit -m 'fixed typing speed'", "Programming", 2, 130},
-        
-        // Business
-        {"Synergy leverages paradigm shifts", "Corporate", 2, 140},
-        {"Please find the attached document", "Email", 1, 90},
-        {"Let's circle back on this offline", "Meeting", 2, 110},
-        
-        // Advanced
-        {"Pseudopseudohypoparathyroidism", "Medical", 3, 200},
-        {"The mitochondria is the powerhouse of the cell", "Science", 2, 160},
-        {"To be or not to be that is the question", "Literature", 1, 100}
-    };
-
-public:
-    void clearScreen() {
-        system(CLEAR_SCREEN);
-    }
-    
-    void printCentered(string text, int width = 80) {
-        int padding = (width - text.length()) / 2;
-        for(int i = 0; i < padding; i++) cout << " ";
-        cout << text << endl;
-    }
-    
-    void displayLogo() {
-        cout << Color::CYAN << Color::BOLD;
-        cout << R"(
-    ╔══════════════════════════════════════════════════════════════════════╗
-    ║                                                                      ║
-    ║  ████████╗██╗   ██╗██████╗ ██╗███╗   ██╗ ██████╗                   ║
-    ║  ╚══██╔══╝╚██╗ ██╔╝██╔══██╗██║████╗  ██║██╔════╝                   ║
-    ║     ██║    ╚████╔╝ ██████╔╝██║██╔██╗ ██║██║  ███╗                  ║
-    ║     ██║     ╚██╔╝  ██╔═══╝ ██║██║╚██╗██║██║   ██║                  ║
-    ║     ██║      ██║   ██║     ██║██║ ╚████║╚██████╔╝                  ║
-    ║     ╚═╝      ╚═╝   ╚═╝     ╚═╝╚═╝  ╚═══╝ ╚═════╝                   ║
-    ║                                                                      ║
-    ║                    ███╗   ███╗ █████╗ ███████╗████████╗███████╗██████╗ ║
-    ║                    ████╗ ████║██╔══██╗██╔════╝╚══██╔══╝██╔════╝██╔══██╗║
-    ║                    ██╔████╔██║███████║███████╗   ██║   █████╗  ██████╔╝║
-    ║                    ██║╚██╔╝██║██╔══██║╚════██║   ██║   ██╔══╝  ██╔══██╗║
-    ║                    ██║ ╚═╝ ██║██║  ██║███████║   ██║   ███████╗██║  ██║║
-    ║                    ╚═╝     ╚═╝╚═╝  ╚═╝╚══════╝   ╚═╝   ╚══════╝╚═╝  ╚═╝║
-    ║                                                                      ║
-    ║                        Professional Typing Suite v2.0                ║
-    ╚══════════════════════════════════════════════════════════════════════╝
-        )" << Color::RESET << endl;
-    }
-    
-    void displayMainMenu() {
-        clearScreen();
-        displayLogo();
-        
-        cout << Color::BOLD << Color::WHITE;
-        cout << "\n    ┌─────────────────────────────────────────────────────────────┐\n";
-        cout << "    │                     MAIN MENU                              │\n";
-        cout << "    ├─────────────────────────────────────────────────────────────┤\n";
-        cout << Color::RESET;
-        
-        cout << Color::GREEN << "    │  [1] " << Color::WHITE << "⚡ Quick Test      " << Color::DIM << "Test your speed instantly      " << Color::RESET << "│\n";
-        cout << Color::YELLOW << "    │  [2] " << Color::WHITE << "🎯 Training Mode   " << Color::DIM << "Practice with categories       " << Color::RESET << "│\n";
-        cout << Color::CYAN << "    │  [3] " << Color::WHITE << "🏆 Challenge Mode  " << Color::DIM << "Push your limits               " << Color::RESET << "│\n";
-        cout << Color::MAGENTA << "    │  [4] " << Color::WHITE << "📊 Statistics      " << Color::DIM << "View your progress             " << Color::RESET << "│\n";
-        cout << Color::BLUE << "    │  [5] " << Color::WHITE << "🏅 Achievements    " << Color::DIM << "Check your trophies            " << Color::RESET << "│\n";
-        cout << Color::RED << "    │  [6] " << Color::WHITE << "🚪 Exit            " << Color::DIM << "Save and quit                  " << Color::RESET << "│\n";
-        
-        cout << Color::BOLD << Color::WHITE;
-        cout << "    └─────────────────────────────────────────────────────────────┘\n";
-        cout << Color::RESET;
-        
-        if (!playerName.empty()) {
-            cout << "\n    " << Color::CYAN << "╔════════════════════════════════════════╗" << Color::RESET << "\n";
-            cout << "    " << Color::CYAN << "║ Player: " << Color::BOLD << Color::WHITE << setw(30) << left << playerName << " " << Color::CYAN << "║" << Color::RESET << "\n";
-            cout << "    " << Color::CYAN << "║ Score:  " << Color::YELLOW << setw(30) << left << to_string(totalScore) + " pts" << " " << Color::CYAN << "║" << Color::RESET << "\n";
-            cout << "    " << Color::CYAN << "║ Best:   " << Color::GREEN << setw(30) << left << to_string((int)bestWPM) + " WPM" << " " << Color::CYAN << "║" << Color::RESET << "\n";
-            cout << "    " << Color::CYAN << "╚════════════════════════════════════════╝" << Color::RESET << "\n";
-        }
-    }
-    
-    void welcomeScreen() {
-        clearScreen();
-        displayLogo();
-        
-        cout << Color::BOLD << Color::CYAN;
-        cout << "\n    ╔══════════════════════════════════════════════════════════╗\n";
-        cout << "    ║                    WELCOME, CHALLENGER!                   ║\n";
-        cout << "    ╚══════════════════════════════════════════════════════════╝\n";
-        cout << Color::RESET;
-        
-        cout << "\n    " << Color::WHITE << "Enter your name: " << Color::YELLOW;
-        getline(cin, playerName);
-        
-        if (playerName.empty()) playerName = "Guest";
-        
-        cout << Color::RESET << "\n    " << Color::GREEN << "Welcome aboard, " << Color::BOLD << playerName << "!" << Color::RESET;
-        cout << "\n\n    " << Color::DIM << "Press Enter to continue..." << Color::RESET;
-        cin.get();
-    }
-    
-    void quickTest() {
-        clearScreen();
-        
-        cout << Color::CYAN << Color::BOLD;
-        cout << "\n    ╔══════════════════════════════════════════════════════════╗\n";
-        cout << "    ║                      QUICK TEST MODE                      ║\n";
-        cout << "    ╚══════════════════════════════════════════════════════════╝\n";
-        cout << Color::RESET;
-        
-        auto challenge = challenges[rand() % challenges.size()];
-        
-        cout << "\n    " << Color::YELLOW << "Category: " << Color::WHITE << challenge.category;
-        cout << "  " << Color::YELLOW << "Difficulty: " << Color::WHITE;
-        for(int i = 0; i < challenge.difficulty; i++) cout << "★";
-        for(int i = challenge.difficulty; i < 3; i++) cout << "☆";
-        cout << "\n\n";
-        
-        cout << Color::CYAN << "    ┌──────────────────────────────────────────────────────────┐\n";
-        cout << "    │ Type the following text:                                │\n";
-        cout << "    └──────────────────────────────────────────────────────────┘\n";
-        cout << Color::RESET;
-        
-        cout << "\n    " << Color::BOLD << Color::WHITE << challenge.text << Color::RESET << "\n\n";
-        
-        animatedCountdown();
-        
-        cout << "    " << Color::GREEN << "➤ " << Color::RESET;
-        auto start = high_resolution_clock::now();
-        string input;
-        getline(cin, input);
-        auto stop = high_resolution_clock::now();
-        
-        analyzePerformance(challenge, input, start, stop);
-    }
-    
-    void trainingMode() {
-        clearScreen();
-        
-        cout << Color::MAGENTA << Color::BOLD;
-        cout << "\n    ╔══════════════════════════════════════════════════════════╗\n";
-        cout << "    ║                     TRAINING MODE                         ║\n";
-        cout << "    ╚══════════════════════════════════════════════════════════╝\n";
-        cout << Color::RESET;
-        
-        cout << "\n    Select a category:\n\n";
-        cout << Color::CYAN << "    [1] " << Color::WHITE << "Pangrams      " << Color::DIM << "(Classic sentences)" << Color::RESET << "\n";
-        cout << Color::GREEN << "    [2] " << Color::WHITE << "Programming   " << Color::DIM << "(Code snippets)" << Color::RESET << "\n";
-        cout << Color::YELLOW << "    [3] " << Color::WHITE << "Business      " << Color::DIM << "(Professional phrases)" << Color::RESET << "\n";
-        cout << Color::MAGENTA << "    [4] " << Color::WHITE << "Advanced      " << Color::DIM << "(Complex words)" << Color::RESET << "\n";
-        
-        cout << "\n    Choice: ";
-        int choice;
-        cin >> choice;
-        cin.ignore();
-        
-        string category;
-        switch(choice) {
-            case 1: category = "Pangram"; break;
-            case 2: category = "Programming"; break;
-            case 3: category = "Corporate"; break;
-            case 4: category = "Medical"; break;
-            default: category = "Pangram";
-        }
-        
-        // Find challenges in selected category
-        vector<Challenge> filtered;
-        for(auto& c : challenges) {
-            if(c.category.find(category) != string::npos || 
-               (category == "Corporate" && (c.category == "Email" || c.category == "Meeting"))) {
-                filtered.push_back(c);
-            }
-        }
-        
-        if(!filtered.empty()) {
-            auto challenge = filtered[rand() % filtered.size()];
-            performChallenge(challenge);
-        }
-    }
-    
-    void performChallenge(Challenge& challenge) {
-        clearScreen();
-        
-        cout << Color::BOLD << Color::WHITE;
-        cout << "\n    ╭──────────────────────────────────────────────────────────╮\n";
-        cout << "    │                      GET READY!                         │\n";
-        cout << "    ╰──────────────────────────────────────────────────────────╯\n";
-        cout << Color::RESET;
-        
-        cout << "\n    " << Color::YELLOW << "📝 Text: " << Color::WHITE << challenge.text << "\n";
-        cout << "    " << Color::CYAN << "📁 Category: " << Color::WHITE << challenge.category << "\n";
-        cout << "    " << Color::MAGENTA << "⭐ Points: " << Color::WHITE << challenge.points << "\n\n";
-        
-        animatedCountdown();
-        
-        cout << "    " << Color::GREEN << "➤ " << Color::RESET;
-        auto start = high_resolution_clock::now();
-        string input;
-        getline(cin, input);
-        auto stop = high_resolution_clock::now();
-        
-        analyzePerformance(challenge, input, start, stop);
-    }
-    
-    void analyzePerformance(Challenge& challenge, string& input, 
-                           time_point<high_resolution_clock> start, 
-                           time_point<high_resolution_clock> stop) {
-        
-        double seconds = duration_cast<milliseconds>(stop - start).count() / 1000.0;
-        double wpm = (challenge.text.length() / 5.0 / seconds) * 60;
-        
-        // Calculate accuracy
-        int correct = 0;
-        int total = max(challenge.text.length(), input.length());
-        for(size_t i = 0; i < min(challenge.text.length(), input.length()); i++) {
-            if(challenge.text[i] == input[i]) correct++;
-        }
-        double accuracy = (correct * 100.0) / total;
-        
-        clearScreen();
-        displayResultsScreen(wpm, accuracy, seconds, challenge, input == challenge.text);
-        
-        // Update stats
-        sessionsPlayed++;
-        if(wpm > bestWPM) bestWPM = wpm;
-        averageWPM = ((averageWPM * (sessionsPlayed - 1)) + wpm) / sessionsPlayed;
-        
-        if(input == challenge.text) {
-            int points = challenge.points * (wpm / 40.0);
-            totalScore += points;
-            
-            // Check for achievements
-            checkAchievements(wpm, accuracy, sessionsPlayed);
-        }
-        
-        cout << "\n    " << Color::DIM << "Press Enter to continue..." << Color::RESET;
-        cin.get();
-    }
-    
-    void displayResultsScreen(double wpm, double accuracy, double time, Challenge& challenge, bool perfect) {
-        cout << Color::BOLD << Color::CYAN;
-        cout << "\n    ╔══════════════════════════════════════════════════════════╗\n";
-        cout << "    ║                      RESULTS                              ║\n";
-        cout << "    ╚══════════════════════════════════════════════════════════╝\n";
-        cout << Color::RESET;
-        
-        // Speed gauge
-        cout << "\n    " << Color::YELLOW << "SPEED:" << Color::RESET << "\n    ";
-        displaySpeedGauge(wpm);
-        
-        // Stats box
-        cout << "\n\n    ┌────────────────────────────────────────┐\n";
-        cout << "    │ " << Color::CYAN << "⚡ Speed:    " << Color::BOLD << Color::WHITE 
-             << setw(10) << (int)wpm << " WPM" << Color::RESET << "        │\n";
-        
-        cout << "    │ " << Color::GREEN << "🎯 Accuracy: " << Color::BOLD << Color::WHITE 
-             << setw(10) << fixed << setprecision(1) << accuracy << "%" << Color::RESET << "           │\n";
-        
-        cout << "    │ " << Color::MAGENTA << "⏱  Time:     " << Color::BOLD << Color::WHITE 
-             << setw(10) << fixed << setprecision(2) << time << "s" << Color::RESET << "           │\n";
-        cout << "    └────────────────────────────────────────┘\n";
-        
-        // Performance message
-        cout << "\n    " << getPerformanceMessage(wpm, accuracy, perfect) << "\n";
-        
-        if(perfect) {
-            int points = challenge.points * (wpm / 40.0);
-            cout << "\n    " << Color::GREEN << Color::BOLD << "+" << points << " POINTS!" << Color::RESET << "\n";
-        }
-    }
-    
-    void displaySpeedGauge(double wpm) {
-        int filled = min(20, (int)(wpm / 5));
-        cout << "[";
-        
-        for(int i = 0; i < 20; i++) {
-            if(i < filled) {
-                if(i < 5) cout << Color::RED << "█";
-                else if(i < 10) cout << Color::YELLOW << "█";
-                else if(i < 15) cout << Color::GREEN << "█";
-                else cout << Color::CYAN << "█";
-            } else {
-                cout << Color::DIM << "░";
-            }
-        }
-        cout << Color::RESET << "] " << (int)wpm << " WPM";
-    }
-    
-    string getPerformanceMessage(double wpm, double accuracy, bool perfect) {
-        string msg = "";
-        
-        if(!perfect) {
-            return Color::RED + Color::BOLD + "❌ INCORRECT! Practice makes perfect!" + Color::RESET;
-        }
-        
-        if(wpm >= 100 && accuracy >= 98) {
-            msg = Color::CYAN + Color::BOLD + "🔥 LEGENDARY! You're a typing god!" + Color::RESET;
-        } else if(wpm >= 80 && accuracy >= 95) {
-            msg = Color::GREEN + Color::BOLD + "⭐ EXCELLENT! Professional level typing!" + Color::RESET;
-        } else if(wpm >= 60 && accuracy >= 90) {
-            msg = Color::YELLOW + "👍 GREAT! Above average performance!" + Color::RESET;
-        } else if(wpm >= 40 && accuracy >= 85) {
-            msg = Color::WHITE + "✓ GOOD! Keep practicing!" + Color::RESET;
-        } else {
-            msg = Color::DIM + "💪 KEEP TRYING! You'll improve with practice!" + Color::RESET;
-        }
-        
-        return msg;
-    }
-    
-    void showStatistics() {
-        clearScreen();
-        
-        cout << Color::BLUE << Color::BOLD;
-        cout << "\n    ╔══════════════════════════════════════════════════════════╗\n";
-        cout << "    ║                     STATISTICS                            ║\n";
-        cout << "    ╚══════════════════════════════════════════════════════════╝\n";
-        cout << Color::RESET;
-        
-        cout << "\n";
-        cout << "    ┌──────────────────────────────────────────────────────┐\n";
-        cout << "    │                                                      │\n";
-        cout << "    │  " << Color::CYAN << "Player Name:" << Color::WHITE << setw(38) << right << playerName << "  │\n";
-        cout << "    │                                                      │\n";
-        cout << "    │  " << Color::YELLOW << "Total Score:" << Color::WHITE << setw(34) << right << totalScore << " pts  │\n";
-        cout << "    │  " << Color::GREEN << "Best Speed:" << Color::WHITE << setw(35) << right << (int)bestWPM << " WPM  │\n";
-        cout << "    │  " << Color::MAGENTA << "Average Speed:" << Color::WHITE << setw(32) << right << (int)averageWPM << " WPM  │\n";
-        cout << "    │  " << Color::BLUE << "Sessions Played:" << Color::WHITE << setw(34) << right << sessionsPlayed << "  │\n";
-        cout << "    │                                                      │\n";
-        
-        // Performance bar chart
-        cout << "    │  Performance Level:                                  │\n";
-        cout << "    │  ";
-        displayMiniGauge(averageWPM);
-        cout << "                      │\n";
-        cout << "    │                                                      │\n";
-        cout << "    └──────────────────────────────────────────────────────┐\n";
-        
-        cout << "\n    " << Color::DIM << "Press Enter to return..." << Color::RESET;
-        cin.get();
-    }
-    
-    void displayMiniGauge(double value) {
-        int level = min(20, (int)(value / 5));
-        for(int i = 0; i < 20; i++) {
-            if(i < level) {
-                if(value < 30) cout << Color::RED << "▰";
-                else if(value < 60) cout << Color::YELLOW << "▰";
-                else cout << Color::GREEN << "▰";
-            } else {
-                cout << Color::DIM << "▱";
-            }
-        }
-        cout << Color::RESET;
-    }
-    
-    void showAchievements() {
-        clearScreen();
-        
-        cout << Color::YELLOW << Color::BOLD;
-        cout << "\n    ╔══════════════════════════════════════════════════════════╗\n";
-        cout << "    ║                     ACHIEVEMENTS                          ║\n";
-        cout << "    ╚══════════════════════════════════════════════════════════╝\n";
-        cout << Color::RESET;
-        
-        cout << "\n";
-        if(achievements.empty()) {
-            cout << Color::DIM << "    No achievements yet. Keep typing to unlock them!\n" << Color::RESET;
-        } else {
-            for(const auto& achievement : achievements) {
-                cout << "    " << Color::YELLOW << "🏆 " << Color::WHITE << achievement << Color::RESET << "\n";
-            }
-        }
-        
-        cout << "\n    " << Color::DIM << "───────────────────────────────────────" << Color::RESET << "\n";
-        cout << "\n    " << Color::CYAN << "Locked Achievements:" << Color::RESET << "\n";
-        cout << Color::DIM;
-        cout << "    🔒 Speed Demon - Reach 100 WPM\n";
-        cout << "    🔒 Perfectionist - 100% accuracy 5 times\n";
-        cout << "    🔒 Marathon Runner - Complete 50 sessions\n";
-        cout << "    🔒 Rising Star - Reach 1000 points\n";
-        cout << Color::RESET;
-        
-        cout << "\n    " << Color::DIM << "Press Enter to return..." << Color::RESET;
-        cin.get();
-    }
-    
-    void checkAchievements(double wpm, double accuracy, int sessions) {
-        if(wpm >= 100 && find(achievements.begin(), achievements.end(), "Speed Demon") == achievements.end()) {
-            achievements.push_back("Speed Demon - Reached 100 WPM!");
-            showAchievementUnlock("Speed Demon");
-        }
-        
-        if(accuracy == 100 && find(achievements.begin(), achievements.end(), "Perfectionist") == achievements.end()) {
-            achievements.push_back("Perfectionist - Perfect accuracy!");
-            showAchievementUnlock("Perfectionist");
-        }
-        
-        if(totalScore >= 1000 && find(achievements.begin(), achievements.end(), "Rising Star") == achievements.end()) {
-            achievements.push_back("Rising Star - 1000 points reached!");
-            showAchievementUnlock("Rising Star");
-        }
-    }
-    
-    void showAchievementUnlock(string name) {
-        cout << "\n";
-        cout << Color::YELLOW << Color::BOLD;
-        cout << "    ╔══════════════════════════════════════════════════════╗\n";
-        cout << "    ║         🏆 ACHIEVEMENT UNLOCKED! 🏆                  ║\n";
-        cout << "    ║            " << setw(30) << name << "                ║\n";
-        cout << "    ╚══════════════════════════════════════════════════════╝\n";
-        cout << Color::RESET;
-        this_thread::sleep_for(chrono::seconds(2));
-    }
-    
-    void animatedCountdown() {
-        cout << "\n    " << Color::YELLOW << "Get ready..." << Color::RESET << "\n    ";
-        
-        for(int i = 3; i > 0; i--) {
-            cout << Color::BOLD << Color::RED << i << Color::RESET << "... ";
-            cout.flush();
-            this_thread::sleep_for(chrono::milliseconds(800));
-        }
-        cout << Color::GREEN << Color::BOLD << "GO!" << Color::RESET << "\n\n";
-    }
-    
-    void exitScreen() {
-        clearScreen();
-        
-        cout << Color::CYAN << Color::BOLD;
-        cout << "\n    ╔══════════════════════════════════════════════════════════╗\n";
-        cout << "    ║                    SESSION COMPLETE                       ║\n";
-        cout << "    ╚══════════════════════════════════════════════════════════╝\n";
-        cout << Color::RESET;
-        
-        cout << "\n    Final Statistics:\n";
-        cout << "    " << Color::YELLOW << "► Total Score: " << Color::WHITE << totalScore << " points" << Color::RESET << "\n";
-        cout << "    " << Color::GREEN << "► Best Speed: " << Color::WHITE << (int)bestWPM << " WPM" << Color::RESET << "\n";
-        cout << "    " << Color::CYAN << "► Achievements: " << Color::WHITE << achievements.size() << " unlocked" << Color::RESET << "\n";
-        
-        cout << "\n    " << Color::BOLD << Color::GREEN << "Thanks for playing, " << playerName << "!" << Color::RESET << "\n";
-        cout << "    " << Color::DIM << "Come back soon to improve your skills!" << Color::RESET << "\n\n";
-    }
-    
-    void run() {
-        srand(time(0));
-        
-        // Enable ANSI colors on Windows
-        #ifdef _WIN32
-            HANDLE hOut = GetStdHandle(STD_OUTPUT_HANDLE);
-            DWORD dwMode = 0;
-            GetConsoleMode(hOut, &dwMode);
-            dwMode |= 0x0004; // ENABLE_VIRTUAL_TERMINAL_PROCESSING
-            SetConsoleMode(hOut, dwMode);
-        #endif
-        
-        welcomeScreen();
-        
-        bool running = true;
-        while(running) {
-            displayMainMenu();
-            
-            cout << "\n    " << Color::WHITE << "Select option: " << Color::CYAN;
-            int choice;
-            cin >> choice;
-            cin.ignore();
-            cout << Color::RESET;
-            
-            switch(choice) {
-                case 1: quickTest(); break;
-                case 2: trainingMode(); break;
-                case 3: 
-                    // Challenge mode - rapid fire
-                    for(int i = 0; i < 3; i++) {
-                        quickTest();
-                    }
-                    break;
-                case 4: showStatistics(); break;
-                case 5: showAchievements(); break;
-                case 6: 
-                    running = false;
-                    exitScreen();
-                    break;
-                default:
-                    cout << Color::RED << "\n    Invalid option!" << Color::RESET;
-                    this_thread::sleep_for(chrono::seconds(1));
-            }
-        }
-    }
-};
 
 int main() {
-    TypingMaster app;
-    app.run();
+    // List of words
+    string words[60] = {
+        "CAT", "DOG", "BOOK", "TREE", "FISH",
+        "BIRD", "HOUSE", "CAR", "MOON", "STAR",
+        "APPLE", "ORANGE", "BANANA", "CHAIR", "TABLE",
+        "WATER", "RIVER", "MOUNTAIN", "OCEAN", "SKY",
+        "CLOUD", "RAIN", "STORM", "WIND", "FIRE",
+        "EARTH", "METAL", "WOOD", "STONE", "SAND",
+        "BEACH", "LIGHT", "SHADOW", "NIGHT", "DAY",
+        "MUSIC", "DANCE", "SMILE", "LAUGH", "DREAM",
+        "MAGIC", "GIANT", "DWARF", "PRINCE", "QUEEN",
+        "KING", "KNIGHT", "DRAGON", "SWORD", "SHIELD",
+        "HELMET", "ARMOR", "CASTLE", "GARDEN", "FLOWER",
+        "BUTTERFLY", "SPIDER", "MONKEY", "TIGER", "LION"
+    };
+
+    // Pick a random word
+    srand(time(0));
+    string word = words[rand() % 60];
+
+    // Setup game variables
+    string guessed = "";
+    for (int i = 0; i < word.length(); i++) {
+        guessed += "_";
+    }
+
+    int lives = 6;
+    string wrongLetters = "";
+
+    // Title banner (ASCII only, colorized)
+    cout << "\n\033[95m+========================+\033[0m\n";
+    cout << "\033[95m|        HANGMAN         |\033[0m\n";
+    cout << "\033[95m+========================+\033[0m\n";
+    cout << "\033[90mBy: Vaibhav Vasudevan & Aarush Garg (Team: Neon Apes)\033[0m\n";
+
+    // Game loop
+    while (lives > 0 && guessed != word) {
+        // Draw hangman (ASCII, colorized)
+        cout << "\n\033[36m  +---+\033[0m" << endl;
+        cout << "\033[36m  |   |\033[0m" << endl;
+        cout << "\033[36m  |   \033[0m" << (lives < 6 ? "\033[91mO\033[0m" : "") << endl;
+        cout << "\033[36m  |  \033[0m"
+            << (lives < 4 ? "\033[91m/\033[0m" : "")
+            << (lives < 5 ? "\033[91m|\033[0m" : "")
+            << (lives < 3 ? "\033[91m\\\033[0m" : "") << endl;
+        cout << "\033[36m  |   \033[0m"
+            << (lives < 2 ? "\033[91m/\033[0m" : "")
+            << (lives < 1 ? "\033[91m \\\033[0m" : "") << endl;
+        cout << "\033[36m  |\033[0m\n";
+        cout << "\033[36m-----\033[0m\n\n";
+
+        // Show word
+        cout << "\033[93mWord: ";
+        for (int i = 0; i < guessed.length(); i++) {
+            cout << guessed[i] << " ";
+        }
+        cout << "\033[0m\n";
+
+        // Show wrong letters
+        if (wrongLetters.length() > 0) {
+            cout << "\033[91mWrong: " << wrongLetters << "\033[0m\n";
+        }
+
+        cout << "\033[96mLives: " << lives << "\033[0m\n";
+
+        // Get guess
+        cout << "\n\033[94mGuess a letter:\033[0m ";
+        char letter;
+        cin >> letter;
+        letter = toupper(letter);
+
+        // Check if already guessed
+        bool alreadyGuessed = false;
+        for (int i = 0; i < guessed.length(); i++) {
+            if (guessed[i] == letter) alreadyGuessed = true;
+        }
+        for (int i = 0; i < wrongLetters.length(); i++) {
+            if (wrongLetters[i] == letter) alreadyGuessed = true;
+        }
+
+        if (alreadyGuessed) {
+            cout << "\033[93mAlready guessed!\033[0m\n";
+            continue;
+        }
+
+        // Check if letter is in word
+        bool found = false;
+        for (int i = 0; i < word.length(); i++) {
+            if (word[i] == letter) {
+                guessed[i] = letter;
+                found = true;
+            }
+        }
+
+        if (!found) {
+            wrongLetters += letter;
+            wrongLetters += " ";
+            lives--;
+            cout << "\033[91m[X] Wrong!\033[0m\n";
+        }
+        else {
+            cout << "\033[92m[+] Correct!\033[0m\n";
+        }
+    }
+
+    // Game over
+    cout << "\n\033[95m====================\033[0m\n";
+    if (guessed == word) {
+        cout << "\033[92m*** YOU WIN! ***\033[0m\n";
+    }
+    else {
+        cout << "\033[91m*** YOU LOSE! ***\033[0m\n";
+    }
+    cout << "\033[90mThe word was:\033[0m \033[97m" << word << "\033[0m\n";
+    cout << "\033[95m====================\033[0m\n\n";
+
     return 0;
 }
